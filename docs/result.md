@@ -119,9 +119,11 @@ buys no delay robustness at all, and adding integral action makes the margin wor
    imaginary axis to within `1e-9`.
 3. The series expansion underpinning the derivation is checked numerically, including
    the sign flip at `tau = 1` and the quartic behaviour exactly at the wall.
-4. Bisection on the stabilising set recovers `tau* = 1` to about one part in a hundred,
+4. Bisection on the stabilising set recovers `tau* = 1` to about one part in a thousand,
    with the residual coming from probe resolution as the set collapses. The set's area
-   falls by six orders of magnitude across `tau` in `[0, 1]`.
+   falls by more than ten orders of magnitude across `tau` in `[0, 1]`, and the area
+   measured exactly at `tau = 1` is around `1e-10`, numerically indistinguishable from
+   the analytic answer of zero.
 5. **A structurally different model gives the same wall.** Tracking the protocol's own
    redemption price instead of a fixed dollar anchor produces *first-order* error
    dynamics, `sigma - 1 - k_p e^{-sigma tau} = 0`, whose imaginary-axis crossings
