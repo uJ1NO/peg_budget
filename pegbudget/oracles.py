@@ -28,6 +28,15 @@ class Verdict(str, Enum):
     NO_PID = "no PID; another LTI controller conceivable"
     IMPOSSIBLE = "impossible for any LTI controller"
 
+    @property
+    def short(self) -> str:
+        """Column-width label for tables."""
+        return {
+            Verdict.FEASIBLE: "feasible",
+            Verdict.NO_PID: "no PID",
+            Verdict.IMPOSSIBLE: "no LTI at all",
+        }[self]
+
 
 def verdict(tau: float) -> Verdict:
     """Classify a dimensionless delay against the PID and LTI walls."""
@@ -112,14 +121,25 @@ class Report:
         return lines
 
     def verdict_lines(self) -> list[str]:
-        lines = ["", "tau = |beta| * delay, and the resulting verdict:", ""]
-        lines.append(f"{'feed':<44}{'delay':>8}" + "".join(f"{r.name:>36}" for r in self.runs))
+        width = 26
+        lines = [
+            "",
+            "tau = |beta| * delay, and the resulting verdict:",
+            "",
+            f"{'feed':<44}{'delay':>8}" + "".join(f"{r.name:>{width}}" for r in self.runs),
+        ]
         for feed in self.feeds:
             row = f"{feed.name:<44}{feed.delay_s:>7.0f}s"
             for run in self.runs:
                 tau = tau_of(feed, run)
-                row += f"{f'tau={tau:.2f}  {verdict(tau).value}':>36}"
+                row += f"{f'tau={tau:.2f}  {verdict(tau).short}':>{width}}"
             lines.append(row)
+        lines += [
+            "",
+            f"  feasible      = {Verdict.FEASIBLE.value}",
+            f"  no PID        = {Verdict.NO_PID.value}",
+            f"  no LTI at all = {Verdict.IMPOSSIBLE.value}",
+        ]
         if not all(f.verified for f in self.feeds):
             lines += ["", "WARNING: feed delays are illustrative and unverified."]
         return lines
