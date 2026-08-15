@@ -1,0 +1,136 @@
+"""Translating the dimensionless budget into seconds.
+
+The feasibility result is a bound on `tau = |beta| * delay`. To say anything about a
+real protocol, both factors have to come from somewhere:
+
+- `delay` is the *total* loop delay: oracle staleness, plus regime-detection latency,
+  plus actuation latency. It is a sum, so every component eats the same budget.
+- `1/|beta|` is the e-folding time of the market-versus-redemption price gap when
+  nothing opposes it, i.e. how fast a run diverges.
+
+Every number below is illustrative and flagged `verified=False`. Publishing a verdict on
+a named protocol requires reading its actual oracle configuration and contracts, which
+is the next phase of work. Do not quote an unverified figure as a finding.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+
+from pegbudget.feasibility import TAU_LTI_WALL, TAU_STAR
+
+
+class Verdict(str, Enum):
+    """Where a configuration sits relative to the two walls."""
+
+    FEASIBLE = "PID feasible"
+    NO_PID = "no PID; another LTI controller conceivable"
+    IMPOSSIBLE = "impossible for any LTI controller"
+
+
+def verdict(tau: float) -> Verdict:
+    """Classify a dimensionless delay against the PID and LTI walls."""
+    if tau < TAU_STAR:
+        return Verdict.FEASIBLE
+    if tau < TAU_LTI_WALL:
+        return Verdict.NO_PID
+    return Verdict.IMPOSSIBLE
+
+
+@dataclass(frozen=True)
+class Feed:
+    """A price-feed configuration and the effective staleness a controller sees.
+
+    `delay_s` should be the *effective* worst-case staleness under stress, not the
+    advertised best case. A push feed with a one-hour heartbeat and a deviation
+    threshold updates quickly while volatility is high, but the guarantee is the
+    heartbeat; a TWAP contributes roughly its window.
+    """
+
+    name: str
+    delay_s: float
+    source: str = "illustrative, not verified against contracts"
+    verified: bool = False
+
+
+@dataclass(frozen=True)
+class RunScenario:
+    """How fast the peg gap diverges when unopposed."""
+
+    name: str
+    efold_s: float
+
+    @property
+    def beta_magnitude(self) -> float:
+        """`|beta|`, in inverse seconds."""
+        return 1.0 / self.efold_s
+
+    def max_delay_s(self, wall: float = TAU_STAR) -> float:
+        """Largest total loop delay that stays inside the given wall."""
+        return wall / self.beta_magnitude
+
+
+#: Illustrative feed configurations. Phase 2 replaces these with verified values.
+FEEDS: list[Feed] = [
+    Feed("Chainlink Data Streams (pull, low latency)", 2.0),
+    Feed("Fast push feed, 1-minute heartbeat", 60.0),
+    Feed("Uniswap v3 TWAP, 10-minute window", 300.0),
+    Feed("Uniswap v3 TWAP, 30-minute window", 900.0),
+    Feed("Chainlink 1-hour heartbeat / Maker OSM", 3600.0),
+]
+
+#: Illustrative run speeds. Phase 2 estimates these from historical depegs.
+RUNS: list[RunScenario] = [
+    RunScenario("slow run, 1 h", 3600.0),
+    RunScenario("moderate run, 10 min", 600.0),
+    RunScenario("fast run, 2 min", 120.0),
+]
+
+
+def tau_of(feed: Feed, run: RunScenario) -> float:
+    """The dimensionless delay for this feed under this run speed."""
+    return feed.delay_s * run.beta_magnitude
+
+
+@dataclass
+class Report:
+    """Rendered budget table, kept as data so tests and figures can use it too."""
+
+    tau_star: float = TAU_STAR
+    tau_wall: float = TAU_LTI_WALL
+    feeds: list[Feed] = field(default_factory=lambda: list(FEEDS))
+    runs: list[RunScenario] = field(default_factory=lambda: list(RUNS))
+
+    def budget_lines(self) -> list[str]:
+        lines = ["max tolerable total loop delay (oracle + detection + actuation):", ""]
+        lines.append(f"{'run speed':<24}{'PID feasible':>16}{'any LTI':>12}")
+        for run in self.runs:
+            pid = run.max_delay_s(self.tau_star)
+            lti = run.max_delay_s(self.tau_wall)
+            lines.append(f"{run.name:<24}{pid:>15.0f}s{lti:>11.0f}s")
+        return lines
+
+    def verdict_lines(self) -> list[str]:
+        lines = ["", "tau = |beta| * delay, and the resulting verdict:", ""]
+        lines.append(f"{'feed':<44}{'delay':>8}" + "".join(f"{r.name:>36}" for r in self.runs))
+        for feed in self.feeds:
+            row = f"{feed.name:<44}{feed.delay_s:>7.0f}s"
+            for run in self.runs:
+                tau = tau_of(feed, run)
+                row += f"{f'tau={tau:.2f}  {verdict(tau).value}':>36}"
+            lines.append(row)
+        if not all(f.verified for f in self.feeds):
+            lines += ["", "WARNING: feed delays are illustrative and unverified."]
+        return lines
+
+    def render(self) -> str:
+        header = [
+            f"critical tau (PD, hence PID), analytic : {self.tau_star:.3f}",
+            f"controller-independent LTI wall        : {self.tau_wall:.3f}",
+            "",
+        ]
+        return "\n".join(header + self.budget_lines() + self.verdict_lines())
+
+
+__all__ = ["FEEDS", "RUNS", "Feed", "Report", "RunScenario", "Verdict", "tau_of", "verdict"]
