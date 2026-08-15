@@ -149,9 +149,15 @@ def region_area(tau: float) -> float:
 def zoom_box(
     k_p: NDArray[np.floating], k_d: NDArray[np.floating], n: int = 141
 ) -> GainBox:
-    """Padded bounding box of a set of gains."""
-    pad_p = max(0.35 * float(np.ptp(k_p)), 0.6)
-    pad_d = max(0.35 * float(np.ptp(k_d)), 0.6)
+    """Padded bounding box of a set of gains.
+
+    The padding is purely relative. An absolute floor would swamp the box once the
+    stabilising set collapses near the critical delay, leaving the set unresolved by any
+    fixed grid drawn inside it.
+    """
+    span_p, span_d = float(np.ptp(k_p)), float(np.ptp(k_d))
+    pad_p = 0.3 * span_p if span_p > 0 else max(0.05 * abs(float(k_p[0])), 1e-6)
+    pad_d = 0.3 * span_d if span_d > 0 else max(0.05 * abs(float(k_d[0])), 1e-6)
     return GainBox(
         k_p_min=float(k_p.min()) - pad_p,
         k_p_max=float(k_p.max()) + pad_p,

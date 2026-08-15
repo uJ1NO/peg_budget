@@ -34,7 +34,7 @@ def stability_regions(taus: list[float], path: Path | None = None) -> Path:
     fig, axes = plt.subplots(1, len(taus), figsize=(4.0 * len(taus), 4.2))
     for ax, tau in zip(np.atleast_1d(axes), taus):
         points_p, points_d = stable_points(tau)
-        box = zoom_box(points_p, points_d) if points_p.size else GainBox(-8, 2, -8, 2, 121)
+        box = zoom_box(points_p, points_d, n=181) if points_p.size else GainBox(-8, 2, -8, 2, 121)
 
         k_p_axis, k_d_axis, counts = stability_map(tau, box)
         if (counts == 0).any():
@@ -70,22 +70,42 @@ def stability_regions(taus: list[float], path: Path | None = None) -> Path:
     return path
 
 
-def window_closes(n_points: int = 18, path: Path | None = None) -> Path:
-    """Area of the stabilising set as the dimensionless delay grows."""
-    taus = np.linspace(0.0, 1.1 * TAU_STAR, n_points)
-    areas = np.array([region_area(t) for t in taus])
+def window_closes(n_points: int = 22, path: Path | None = None) -> Path:
+    """Area of the stabilising set as the dimensionless delay grows.
 
-    fig, ax = plt.subplots(figsize=(6.6, 4.3))
-    ax.semilogy(taus, np.maximum(areas, 1e-6), "o-", color=_STABLE, ms=3.5)
+    An empty set has no logarithm, so those delays are drawn as crosses on a floor line
+    rather than clamped into the curve, where they would read as merely small.
+
+    Exactly at `tau = 1` the measured area is around `1e-10` rather than zero. That is
+    probe resolution at the boundary, not a real stabilising set, and it is left visible
+    rather than cleaned up: the analytic result is the claim, and this figure shows how
+    the numerics approach it.
+    """
+    taus = np.linspace(0.0, 1.4 * TAU_STAR, n_points)
+    areas = np.array([region_area(t) for t in taus])
+    nonempty = areas > 0
+    floor = areas[nonempty].min() / 30.0
+
+    fig, ax = plt.subplots(figsize=(6.8, 4.4))
+    ax.semilogy(taus[nonempty], areas[nonempty], "o-", color=_STABLE, ms=3.5, label="area > 0")
+    ax.semilogy(
+        taus[~nonempty], np.full((~nonempty).sum(), floor), "x", color="0.45", ms=6,
+        label="no stabilising gains exist",
+    )
     ax.axvline(
         TAU_STAR, color=_BOUNDARY, ls="--", label=f"$\\tau^*={TAU_STAR:.0f}$ (PD, hence PID)"
     )
     ax.axvline(TAU_LTI_WALL, color="k", ls=":", label=f"$\\tau={TAU_LTI_WALL:.0f}$ (any LTI)")
+    ax.set_xlim(-0.05, TAU_LTI_WALL + 0.1)
     ax.set_xlabel(r"$\tau = |\beta| \times$ total loop delay")
     ax.set_ylabel("area of stabilising gain set")
-    ax.set_title("The feasibility window closes well before the LTI wall")
+    ax.set_title(
+        "The stabilising set collapses by more than ten orders of magnitude "
+        "as $\\tau \\to \\tau^*$",
+        fontsize=11.5,
+    )
     ax.grid(alpha=0.25, which="both")
-    ax.legend()
+    ax.legend(fontsize=8.5, loc="lower left")
     fig.tight_layout()
     path = path or FIGURE_DIR / "window_closes.png"
     fig.savefig(path, dpi=160)
@@ -106,12 +126,14 @@ def operating_plane(path: Path | None = None) -> Path:
         levels=[0, TAU_STAR, TAU_LTI_WALL, 1e9],
         colors=["#c9e6d2", "#ffe0b2", "#f2b8b5"],
     )
-    for level, label, colour in (
-        (TAU_STAR, f"$\\tau^*={TAU_STAR:.0f}$", _BOUNDARY),
-        (TAU_LTI_WALL, f"$\\tau={TAU_LTI_WALL:.0f}$", "k"),
+    # Label positions are pinned on their own contour, away from the crowded lower-left
+    # corner where the feed annotations sit.
+    for level, label, colour, at in (
+        (TAU_STAR, f"$\\tau^*={TAU_STAR:.0f}$", _BOUNDARY, (3000.0, 3000.0)),
+        (TAU_LTI_WALL, f"$\\tau={TAU_LTI_WALL:.0f}$", "k", (700.0, 1400.0)),
     ):
         contours = ax.contour(grid_e, grid_d, tau, levels=[level], colors=[colour], linewidths=1.6)
-        ax.clabel(contours, fmt={level: label}, fontsize=9)
+        ax.clabel(contours, fmt={level: label}, fontsize=10, manual=[at])
 
     for feed in FEEDS:
         ax.axhline(feed.delay_s, color="0.35", lw=0.7, ls="--")
