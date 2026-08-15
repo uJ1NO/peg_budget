@@ -1,0 +1,15 @@
+# Private working documents. Never publish these.
+AGENTS.md
+ORIENTATION.md
+private/
+
+# Environment
+.venv/
+.mplcache/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# OS
+.DS_Store
