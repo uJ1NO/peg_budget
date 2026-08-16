@@ -9,7 +9,7 @@ description = "Delay budget for stablecoin peg control: how fast must the price 
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
-dependencies = ["numpy>=2.0", "scipy>=1.14", "matplotlib>=3.9"]
+dependencies = ["numpy>=2.0", "scipy>=1.14", "matplotlib>=3.9", "certifi>=2024.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
