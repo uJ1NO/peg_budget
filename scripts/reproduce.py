@@ -13,12 +13,16 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 # Keep matplotlib's cache inside the repo so a fresh clone does not warn on first import.
 os.environ.setdefault("MPLCONFIGDIR", str(ROOT / ".mplcache"))
 
+from pegbudget.beta import WINDOWS_S, scan_beta  # noqa: E402
+from pegbudget.data import KNOWN, caches_present, load_archive  # noqa: E402
 from pegbudget.feasibility import (  # noqa: E402
     TAU_LTI_WALL,
     TAU_STAR,
@@ -65,6 +69,8 @@ def main() -> int:
     print("-" * 78)
     print(Report().render())
     print("-" * 78)
+    print()
+    _print_beta()
 
     if not args.quick:
         print()
@@ -75,6 +81,41 @@ def main() -> int:
     print()
     print(f"done in {time.monotonic() - started:.1f}s")
     return 0
+
+
+def _print_beta() -> None:
+    if not caches_present():
+        print("no cached klines; skip |beta|. run: python -m pegbudget.data")
+        return
+    print("|beta| from cached 1-minute klines (fastest window that passes the guards):")
+    print("horizon travels with the number; these are not a single constant.")
+    print()
+    seen: set[str] = set()
+    for archive in KNOWN:
+        if archive.symbol in seen:
+            continue
+        seen.add(archive.symbol)
+        months = [a for a in KNOWN if a.symbol == archive.symbol]
+        times = []
+        price = []
+        for month in months:
+            klines = load_archive(month)
+            times.append(klines.times_s)
+            price.append(klines.close)
+        t = np.concatenate(times)
+        p = np.concatenate(price)
+        print(f"  {archive.symbol}")
+        for window_s, got in scan_beta(t, p, windows_s=WINDOWS_S).items():
+            minutes = int(window_s // 60)
+            if got is None:
+                print(f"    {minutes:>3} min  (no window passed the guards)")
+                continue
+            print(
+                f"    {minutes:>3} min  |beta| = {got.beta:.2e} /s   "
+                f"e-fold {got.efold_s / 60:.0f} min   R^2 = {got.r2:.2f}"
+            )
+    print()
+    print("window length travels with the number. the two UST pairs are the cross-check.")
 
 
 if __name__ == "__main__":
