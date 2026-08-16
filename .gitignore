@@ -2,6 +2,7 @@
 AGENTS.md
 ORIENTATION.md
 private/
+.cursor/
 
 # Environment
 .venv/
