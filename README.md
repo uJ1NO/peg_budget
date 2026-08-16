@@ -8,9 +8,13 @@ feedback and `delay` for the whole loop (oracle + noticing + acting). Then:
 - a PID can still work iff `|beta| * delay < 1`
 - no linear controller of any shape can once that product hits 2
 
-`1/|beta|` is how fast the gap e-folds when nothing fights it. A two-minute run
-leaves 120 seconds of total budget. A 30-second detector already spends a quarter
-of that.
+`1/|beta|` is how fast the gap e-folds when nothing fights it.
+
+On UST in May 2022, the fastest 30-minute stretch that is actually a run
+e-folds in about 18 minutes. Two quote assets agree. That is the PID budget:
+about 18 minutes of total loop delay. Counting a TWAP as its full window, ten
+minutes fits and thirty does not. Longer windows give a slower `|beta|` — the
+horizon is part of the number.
 
 ![Operating plane](figures/operating_plane.png)
 
@@ -24,8 +28,7 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 `--quick` skips the slow sweeps. `pytest -m "not slow"` is the fast test subset.
 
-I am estimating `|beta|` from historical depegs so this can be pointed at live
-protocols instead of made-up run speeds. Until those estimates are pinned, the
-second table in `reproduce.py` is a method, not a finding.
+Feed delays in the tables are still made-up. This is not a verdict on a named
+protocol.
 
 MIT.

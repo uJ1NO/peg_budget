@@ -21,7 +21,7 @@ from pegbudget.feasibility import (
     stable_points,
     zoom_box,
 )
-from pegbudget.oracles import FEEDS
+from pegbudget.oracles import FEEDS, RUNS
 
 FIGURE_DIR = Path(__file__).resolve().parent.parent / "figures"
 
@@ -138,6 +138,18 @@ def operating_plane(path: Path | None = None) -> Path:
     for feed in FEEDS:
         ax.axhline(feed.delay_s, color="0.35", lw=0.7, ls="--")
         ax.text(efold[0] * 1.05, feed.delay_s * 1.06, feed.name, fontsize=7.5, color="0.2")
+
+    ust_30 = next(run for run in RUNS if run.window_s == 30 * 60.0)
+    ax.axvline(ust_30.efold_s, color="0.25", lw=0.8, ls=":")
+    ax.text(
+        ust_30.efold_s * 1.08,
+        8.0,
+        ust_30.name,
+        fontsize=7.5,
+        color="0.2",
+        rotation=90,
+        va="bottom",
+    )
 
     ax.set_xscale("log")
     ax.set_yscale("log")

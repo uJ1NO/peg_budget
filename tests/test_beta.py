@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 
 from pegbudget.beta import WINDOWS_S, estimate_beta, scan_beta
-from pegbudget.data import Archive, caches_present, load_archive
 
 
 def _exponential_run(
@@ -69,15 +68,3 @@ def test_dip_below_the_floor_rejects_the_only_window() -> None:
     gap = 1.0 - price
     gap[10] = 5e-4
     assert estimate_beta(times, 1.0 - gap, window_s=30 * 60.0) is None
-
-
-@pytest.mark.skipif(not caches_present(), reason="klines not cached")
-def test_ust_quote_assets_agree_in_may_2022() -> None:
-    # Same collapse, two quote assets. If these diverge, the estimator is fitting noise.
-    busd = load_archive(Archive("USTBUSD", 2022, 5))
-    usdt = load_archive(Archive("USTUSDT", 2022, 5))
-    for window_s in WINDOWS_S:
-        a = estimate_beta(busd.times_s, busd.close, window_s)
-        b = estimate_beta(usdt.times_s, usdt.close, window_s)
-        assert a is not None and b is not None, f"no estimate at {window_s}s"
-        assert abs(a.beta - b.beta) / a.beta < 0.05

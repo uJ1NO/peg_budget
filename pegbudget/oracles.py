@@ -8,9 +8,10 @@ real protocol, both factors have to come from somewhere:
 - `1/|beta|` is the e-folding time of the market-versus-redemption price gap when
   nothing opposes it, i.e. how fast a run diverges.
 
-Every number below is illustrative and flagged `verified=False`. Publishing a verdict on
-a named protocol requires reading its actual oracle configuration and contracts, which
-is the next phase of work. Do not quote an unverified figure as a finding.
+Run speeds marked `verified=True` are from the UST May 2022 caches, two quote
+assets, two significant figures. Feed delays are still illustrative. A verdict
+on a named protocol needs both sides verified. Do not quote an unverified
+figure as a finding.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
+from pegbudget.episodes import UST_BETA
 from pegbudget.feasibility import TAU_LTI_WALL, TAU_STAR
 
 
@@ -65,10 +67,17 @@ class Feed:
 
 @dataclass(frozen=True)
 class RunScenario:
-    """How fast the peg gap diverges when unopposed."""
+    """How fast the peg gap diverges when unopposed.
+
+    `window_s` is the averaging horizon the estimate was taken at. It is part
+    of the number. Leave it None only for a synthetic test case.
+    """
 
     name: str
     efold_s: float
+    window_s: float | None = None
+    source: str = "illustrative"
+    verified: bool = False
 
     @property
     def beta_magnitude(self) -> float:
@@ -89,12 +98,20 @@ FEEDS: list[Feed] = [
     Feed("Chainlink 1-hour heartbeat / Maker OSM", 3600.0),
 ]
 
-#: Illustrative run speeds. Phase 2 estimates these from historical depegs.
-RUNS: list[RunScenario] = [
-    RunScenario("slow run, 1 h", 3600.0),
-    RunScenario("moderate run, 10 min", 600.0),
-    RunScenario("fast run, 2 min", 120.0),
-]
+def _ust_run(window_s: float) -> RunScenario:
+    beta = UST_BETA[window_s]
+    minutes = int(window_s // 60)
+    return RunScenario(
+        name=f"UST May 2022, {minutes} min",
+        efold_s=1.0 / beta,
+        window_s=window_s,
+        source="data.binance.vision 1m, faster of USTBUSD and USTUSDT, 2022-05",
+        verified=True,
+    )
+
+
+#: UST May 2022 at the three horizons. Faster of the two quote assets.
+RUNS: list[RunScenario] = [_ust_run(w) for w in UST_BETA]
 
 
 def tau_of(feed: Feed, run: RunScenario) -> float:
@@ -113,11 +130,11 @@ class Report:
 
     def budget_lines(self) -> list[str]:
         lines = ["max tolerable total loop delay (oracle + detection + actuation):", ""]
-        lines.append(f"{'run speed':<24}{'PID feasible':>16}{'any LTI':>12}")
+        lines.append(f"{'run speed':<28}{'PID feasible':>16}{'any LTI':>12}")
         for run in self.runs:
             pid = run.max_delay_s(self.tau_star)
             lti = run.max_delay_s(self.tau_wall)
-            lines.append(f"{run.name:<24}{pid:>15.0f}s{lti:>11.0f}s")
+            lines.append(f"{run.name:<28}{pid:>15.0f}s{lti:>11.0f}s")
         return lines
 
     def verdict_lines(self) -> list[str]:
@@ -141,7 +158,21 @@ class Report:
             f"  no LTI at all = {Verdict.IMPOSSIBLE.value}",
         ]
         if not all(f.verified for f in self.feeds):
-            lines += ["", "WARNING: feed delays are illustrative and unverified."]
+            lines += [
+                "",
+                "WARNING: feed delays are illustrative and unverified.",
+                "the TWAP rows use the delays listed (half-window). "
+                "the UST finding counts a TWAP as its full window: "
+                "10 min fits, 30 min does not.",
+            ]
+        if any(r.verified for r in self.runs):
+            lines += [
+                "",
+                "run speeds marked verified are from cached UST klines; "
+                "the window length is part of the number.",
+            ]
+        if not all(r.verified for r in self.runs):
+            lines += ["", "WARNING: some run speeds are unverified."]
         return lines
 
     def render(self) -> str:

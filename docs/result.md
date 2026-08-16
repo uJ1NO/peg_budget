@@ -142,10 +142,27 @@ Stated plainly, because the result is easy to over-read.
   LTI. The honest claims are about the PID family, and separately about the LTI class.
 - Saturation, discretisation, noise, and the collateral channel are all absent from the
   model.
-- `|beta|` is **not** estimated here. The bound is exact but parameterised by a quantity
-  that has to come from data before it becomes a verdict about any real protocol.
-  Estimating it from historical depegs is the next piece of work, and until it is done
-  the figures in this repository are illustrations, not findings.
+- `|beta|` is estimated from 1-minute Binance klines by the fastest log-linear
+  expansion of the peg gap that stays above 20 bps, grows over the window, and
+  fits with R^2 at least 0.8. On UST, May 2022, two quote assets (BUSD and
+  USDT) agree to two figures:
+
+  | window | `|beta|` | e-fold |
+  |---|---|---|
+  | 30 min | 9.2–9.3e-4 /s | ~18 min |
+  | 60 min | 3.0–3.1e-4 /s | ~54–56 min |
+  | 120 min | 2.0e-4 /s | ~85 min |
+
+  The window dependence is real. Do not quote `|beta|` without the horizon. At
+  the 30-minute rate the PID budget is about 18 minutes of total loop delay.
+  Counting a TWAP as its full window, 10 minutes is inside `tau* = 1` and 30
+  minutes is not. Historical runs were slow enough that the wall is real but
+  not universally fatal.
+
+  USDC, March 2023, is slower and is **not** a finding: one quote asset, and
+  USDT itself was rich that week. Quotes are USDT/BUSD, never USD. DAI is not
+  on Binance. Feed delays in this repository are still illustrative, so none
+  of this is a verdict on a named protocol.
 
 ## References
 
