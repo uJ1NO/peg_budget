@@ -9,9 +9,10 @@ real protocol, both factors have to come from somewhere:
   nothing opposes it, i.e. how fast a run diverges.
 
 Run speeds marked `verified=True` are from the UST May 2022 caches, two quote
-assets, two significant figures. Feed delays are still illustrative. A verdict
-on a named protocol needs both sides verified. Do not quote an unverified
-figure as a finding.
+assets, two significant figures. Feed delays marked `verified=True` are
+constants a stranger can check: Sky `PIP_ETH.hop()` and Chainlink's published
+ETH/USD heartbeat. crvUSD is not in the table; the live wstETH oracle has no
+outer `ma_exp_time`. None of these protocols is a floating-peg PID.
 """
 
 from __future__ import annotations
@@ -63,6 +64,7 @@ class Feed:
     delay_s: float
     source: str = "illustrative, not verified against contracts"
     verified: bool = False
+    note: str = ""
 
 
 @dataclass(frozen=True)
@@ -89,13 +91,34 @@ class RunScenario:
         return wall / self.beta_magnitude
 
 
-#: Illustrative feed configurations. Phase 2 replaces these with verified values.
+#: Loop delays we can read. Not floating-peg PID controllers.
+#: crvUSD is omitted: the documented wstETH oracle has no outer ma_exp_time.
 FEEDS: list[Feed] = [
-    Feed("Chainlink Data Streams (pull, low latency)", 2.0),
-    Feed("Fast push feed, 1-minute heartbeat", 60.0),
-    Feed("Uniswap v3 TWAP, 10-minute window", 300.0),
-    Feed("Uniswap v3 TWAP, 30-minute window", 900.0),
-    Feed("Chainlink 1-hour heartbeat / Maker OSM", 3600.0),
+    Feed(
+        name="Sky OSM",
+        delay_s=3600.0,
+        source=(
+            "https://chainlog.sky.money/api/mainnet/active.json PIP_ETH="
+            "0x81FE72B5A8d1A857d176C3E7d5Bd2679A9B85763; hop()=3600. "
+            "https://developers.sky.money/security/security-measures/security-mechanisms/"
+        ),
+        verified=True,
+        note="OSM hop on ETH collateral. USDS/DAI is a CDP, not a floating peg",
+    ),
+    Feed(
+        name="Aave v3 ETH/USD heartbeat",
+        delay_s=3600.0,
+        source=(
+            "https://reference-data-directory.vercel.app/feeds-mainnet.json "
+            "path=eth-usd proxy=0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419 "
+            "heartbeat=3600 threshold=0.5"
+        ),
+        verified=True,
+        note=(
+            "heartbeat is the guarantee; 0.5% deviation updates faster under stress. "
+            "GHO has no redemption-rate controller"
+        ),
+    ),
 ]
 
 def _ust_run(window_s: float) -> RunScenario:
@@ -143,10 +166,10 @@ class Report:
             "",
             "tau = |beta| * delay, and the resulting verdict:",
             "",
-            f"{'feed':<44}{'delay':>8}" + "".join(f"{r.name:>{width}}" for r in self.runs),
+            f"{'feed':<36}{'delay':>8}" + "".join(f"{r.name:>{width}}" for r in self.runs),
         ]
         for feed in self.feeds:
-            row = f"{feed.name:<44}{feed.delay_s:>7.0f}s"
+            row = f"{feed.name:<36}{feed.delay_s:>7.0f}s"
             for run in self.runs:
                 tau = tau_of(feed, run)
                 row += f"{f'tau={tau:.2f}  {verdict(tau).short}':>{width}}"
@@ -158,13 +181,13 @@ class Report:
             f"  no LTI at all = {Verdict.IMPOSSIBLE.value}",
         ]
         if not all(f.verified for f in self.feeds):
-            lines += [
-                "",
-                "WARNING: feed delays are illustrative and unverified.",
-                "the TWAP rows use the delays listed (half-window). "
-                "the UST finding counts a TWAP as its full window: "
-                "10 min fits, 30 min does not.",
-            ]
+            lines += ["", "WARNING: some feed delays are unverified."]
+        lines += [
+            "",
+            "these delays are what the contracts publish, not a PID on a floating peg.",
+            "tau is that delay times UST-speed |beta|. it rules a loop out; it does not "
+            "certify a protocol.",
+        ]
         if any(r.verified for r in self.runs):
             lines += [
                 "",

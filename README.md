@@ -28,7 +28,8 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 `--quick` skips the slow sweeps. `pytest -m "not slow"` is the fast test subset.
 
-Feed delays in the tables are still made-up. This is not a verdict on a named
-protocol.
+Loop delays for Sky and Aave are in [`docs/protocols.md`](docs/protocols.md).
+crvUSD is in that note too, without a single delay to quote. Those protocols
+are not floating-peg PIDs. The numbers are delays, not verdicts.
 
 MIT.

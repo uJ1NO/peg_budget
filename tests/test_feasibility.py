@@ -102,7 +102,10 @@ def test_tau_is_the_product_of_run_speed_and_delay() -> None:
     assert run.max_delay_s(TAU_LTI_WALL) == pytest.approx(1200.0)
 
 
-def test_report_warns_while_feed_delays_are_unverified() -> None:
+def test_report_says_so_when_a_feed_is_unverified() -> None:
     # Publishing an unverified number as a finding is the main reputational risk here,
     # so the renderer must say so on its own.
-    assert "unverified" in Report().render()
+    from pegbudget.oracles import Feed
+
+    report = Report(feeds=[Feed("made up", delay_s=1.0, verified=False)])
+    assert "unverified" in report.render()

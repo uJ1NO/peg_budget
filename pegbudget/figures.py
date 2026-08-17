@@ -135,9 +135,13 @@ def operating_plane(path: Path | None = None) -> Path:
         contours = ax.contour(grid_e, grid_d, tau, levels=[level], colors=[colour], linewidths=1.6)
         ax.clabel(contours, fmt={level: label}, fontsize=10, manual=[at])
 
+    seen_delay: dict[float, int] = {}
     for feed in FEEDS:
         ax.axhline(feed.delay_s, color="0.35", lw=0.7, ls="--")
-        ax.text(efold[0] * 1.05, feed.delay_s * 1.06, feed.name, fontsize=7.5, color="0.2")
+        n = seen_delay.get(feed.delay_s, 0)
+        seen_delay[feed.delay_s] = n + 1
+        x = efold[0] * (1.05 * (8**n))
+        ax.text(x, feed.delay_s * 1.06, feed.name, fontsize=7.5, color="0.2")
 
     ust_30 = next(run for run in RUNS if run.window_s == 30 * 60.0)
     ax.axvline(ust_30.efold_s, color="0.25", lw=0.8, ls=":")

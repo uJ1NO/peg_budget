@@ -161,8 +161,11 @@ Stated plainly, because the result is easy to over-read.
 
   USDC, March 2023, is slower and is **not** a finding: one quote asset, and
   USDT itself was rich that week. Quotes are USDT/BUSD, never USD. DAI is not
-  on Binance. Feed delays in this repository are still illustrative, so none
-  of this is a verdict on a named protocol.
+  on Binance.
+
+  Named-protocol loop delays are in `docs/protocols.md`. They are delays
+  read from the contracts and the docs those protocols publish, not a
+  verdict that any protocol is safe.
 
 ## References
 
